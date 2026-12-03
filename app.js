@@ -495,4 +495,22 @@
     if (r.raison === 'code') { deconnecter(); return; }
     aller('accueil');   // pas de réseau : on garde le prénom connu, les écrans diront s'il manque la connexion
   })();
+
+  // ---- mise à jour automatique : l'iPhone garde la page en mémoire. À l'ouverture et à chaque retour sur l'app,
+  // on relit la page en ligne sans cache ; si son numéro de version a changé, on recharge (jamais pendant un envoi).
+  if (typeof document !== 'undefined' && typeof fetch === 'function') {
+    const versionActuelle = () => { const sc = document.querySelector('script[src*="app.js"]'); const m = sc && sc.getAttribute('src').match(/v=(\d+)/); return m ? m[1] : null; };
+    const verifierVersion = async () => {
+      try {
+        if (typeof etat !== 'undefined' && etat.envoiEnCours) return;
+        const r = await fetch('./?verif=' + Date.now(), { cache: 'no-store' });
+        if (!r.ok) return;
+        const m = (await r.text()).match(/app\.js\?v=(\d+)/);
+        const actuelle = versionActuelle();
+        if (m && actuelle && m[1] !== actuelle) racine.location.replace('./?maj=' + m[1]);
+      } catch (e) { /* hors connexion : on garde la version en place */ }
+    };
+    verifierVersion();
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') verifierVersion(); });
+  }
 })(typeof window !== 'undefined' ? window : globalThis);
