@@ -131,14 +131,19 @@
   function rendreAccueil() {
     $('bonjour').textContent = 'Bonjour ' + etat.prenom;
     const derniers = memoire.lire('derniers', []);
-    const box = $('derniers');
-    Array.from(box.querySelectorAll('.ligne-envoi')).forEach((x) => x.remove());
+    const box = $('derniers'), liste = $('listeDerniers');
+    liste.innerHTML = '';
     box.hidden = !derniers.length;
-    for (const d of derniers.slice(0, 4)) {
+    $('nbDerniers').textContent = derniers.length ? '(' + derniers.length + ')' : '';
+    // le plus récent en haut
+    const ordre = derniers.slice().sort((x, y) => String(y.quand || '').localeCompare(String(x.quand || '')));
+    for (const d of ordre) {
       const l = document.createElement('div'); l.className = 'ligne-envoi';
       const a = document.createElement('span'); a.textContent = d.libelle;
+      const q = d.quand ? new Date(d.quand) : null;
+      if (q && !isNaN(q)) { const s = document.createElement('small'); s.className = 'quand'; s.textContent = q.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' à ' + q.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); a.appendChild(document.createElement('br')); a.appendChild(s); }
       const b = document.createElement('span'); b.className = 'puce ok'; b.textContent = 'Envoyé';
-      l.append(a, b); box.appendChild(l);
+      l.append(a, b); liste.appendChild(l);
     }
   }
   function noterEnvoi(libelle, cleSoiree) {
@@ -278,18 +283,22 @@
   function rendreVisite() {
     const box = $('lieux'); box.innerHTML = '';
     const salles = (etat.salles && etat.salles.liste) || [];
-    for (const s of filtrerSalles(salles, $('chercheLieu').value)) {
+    const saisie = $('chercheLieu').value;
+    // si le champ affiche la salle déjà choisie, on montre toute la liste pour pouvoir en changer
+    const filtre = etat.lieuChoisi && etat.lieuChoisi !== '__autre' && saisie === etat.lieuChoisi ? '' : saisie;
+    for (const s of filtrerSalles(salles, filtre)) {
       const b = document.createElement('button'); b.className = 'choix-lieu'; b.setAttribute('aria-pressed', String(s.nom === etat.lieuChoisi));
       const t = document.createElement('span'); t.textContent = s.nom; b.appendChild(t);
       if (s.nom === etat.lieuChoisi) { const c = document.createElement('small'); c.textContent = 'Choisie'; b.appendChild(c); }
-      b.onclick = () => { etat.lieuChoisi = s.nom; rendreVisite(); };
+      b.onclick = () => { etat.lieuChoisi = s.nom; $('chercheLieu').value = s.nom; etat.listeOuverte = false; $('chercheLieu').blur(); rendreVisite(); };
       box.appendChild(b);
     }
     const autre = etat.lieuChoisi === '__autre';
     const a = document.createElement('button'); a.className = 'choix-lieu'; a.setAttribute('aria-pressed', String(autre));
     a.innerHTML = '<span>La salle n\'est pas dans la liste</span><small></small>'; a.querySelector('small').textContent = autre ? 'Choisie' : 'L\'ajouter';
-    a.onclick = () => { etat.lieuChoisi = '__autre'; rendreVisite(); $('autreLieu').focus(); };
+    a.onclick = () => { etat.lieuChoisi = '__autre'; $('chercheLieu').value = ''; $('chercheLieu').placeholder = 'Autre salle (nom ci-dessous)'; etat.listeOuverte = false; rendreVisite(); $('autreLieu').focus(); };
     box.appendChild(a);
+    box.hidden = etat.listeOuverte === false;
     $('champAutre').hidden = !autre;
     rendreGrille('grilleVisite', etat.visite, rendreVisite);
     $('cptVisite').textContent = etat.visite.length ? pluriel(etat.visite.length, 'prête', 'prêtes') : '';
@@ -299,7 +308,13 @@
     $('btnEnvoyerVisite').disabled = !pret;
     $('btnEnvoyerVisite').textContent = n ? (n > 1 ? 'Envoyer les ' + n + ' fichiers' : 'Envoyer le fichier') : 'Envoyer';
   }
-  $('chercheLieu').addEventListener('input', rendreVisite);
+  $('chercheLieu').addEventListener('input', () => {
+    // on retape : la salle choisie est oubliée et la liste se rouvre
+    if (etat.lieuChoisi && $('chercheLieu').value !== etat.lieuChoisi) etat.lieuChoisi = null;
+    $('chercheLieu').placeholder = 'Chercher une salle…';
+    etat.listeOuverte = true; rendreVisite();
+  });
+  $('chercheLieu').addEventListener('focus', () => { if (etat.listeOuverte === false) { etat.listeOuverte = true; rendreVisite(); } });
   $('autreLieu').addEventListener('input', rendreVisite);
   $('dateVisite').addEventListener('change', rendreVisite);
   $('btnEnvoyerVisite').onclick = () => {
