@@ -1,4 +1,5 @@
-// app.js — logique des écrans de l'app « Retour de soirée » (version de démo, dossiers de TEST).
+// app.js — logique des écrans de l'app « Retour d'événement » (dans le code, « soirée » = événement : les noms internes
+// sont restés pour ne pas changer ce que le serveur attend).
 // L'apparence est dans style.css, la structure dans index.html, l'adresse du serveur dans config.js, le moteur
 // d'envoi des fichiers dans envoi.js. Règle de Médoune : l'app ne dit jamais ce qu'on fait des fichiers ni qui
 // s'en occupe ; l'écran de fin dit seulement combien de fichiers sont partis.
@@ -18,7 +19,7 @@
   function libelleJour(iso, aujourdhui) {
     const d = dateLocale(iso), base = JOURS[d.getDay()] + ' ' + d.getDate() + ' ' + MOIS_LONG[d.getMonth()];
     const ecart = Math.round((dateLocale(aujourdhui) - d) / 86400000);
-    if (ecart === 0) return 'Ce soir, ' + base;
+    if (ecart === 0) return 'Aujourd\'hui, ' + base;
     if (ecart === 1) return 'Hier, ' + base;
     return maj(base);
   }
@@ -86,12 +87,17 @@
     return Array.from(new Uint8Array(h)).map((b) => b.toString(16).padStart(2, '0')).join('');
   }
 
-  racine.AppOutils = { phraseMedias, libelleJour, jourCourt, grouperParJour, taille, estVideo, filtrerSalles, resumeMedias, pluriel, extension, isoDu, empreinteDe, SEL };
+  // Ordinateur = grand écran avec souris. Sert au texte des boutons « Photographier », au message pendant l'envoi
+  // et au choix de fichiers (pas d'appareil photo imposé).
+  const estOrdinateur = (m) => !!(m && m('(hover: hover) and (pointer: fine)').matches && !m('(max-width: 899px)').matches);
+
+  racine.AppOutils = { estOrdinateur, phraseMedias, libelleJour, jourCourt, grouperParJour, taille, estVideo, filtrerSalles, resumeMedias, pluriel, extension, isoDu, empreinteDe, SEL };
   if (typeof document === 'undefined' || !document.getElementById) return;   // tests hors navigateur : on s'arrête là
 
   // ---------------------------------------------------------------- écrans
   const $ = (id) => document.getElementById(id);
   const ECRANS = Array.from(document.querySelectorAll('[data-ecran]'));
+  const ordinateur = estOrdinateur(racine.matchMedia && racine.matchMedia.bind(racine));
   const etat = { prenom: memoire.lire('prenom', ''), soirees: null, aujourdhui: isoDu(new Date()), filtre: 'miennes', soiree: null,
     docs: [], medias: [], visite: [], salles: memoire.lire('salles', null), lieuChoisi: null, envoi: null,
     derniersCharges: false, finEnCours: null, demandeDerniers: 0 };
@@ -195,10 +201,10 @@
     if (!liste.length) {
       const v = document.createElement('div'); v.className = 'vide';
       const t = document.createElement('span');
-      t.textContent = etat.filtre === 'miennes' ? 'Aucune soirée à ton nom dans le planning ces 7 derniers jours.' : 'Aucune soirée dans le planning ces 7 derniers jours.';
+      t.textContent = etat.filtre === 'miennes' ? 'Aucun événement à ton nom dans le planning, ni aujourd\'hui ni hier.' : 'Aucun événement dans le planning, ni aujourd\'hui ni hier.';
       v.appendChild(t);
       if (etat.filtre === 'miennes' && etat.soirees.length) {
-        const b = document.createElement('button'); b.className = 'bouton'; b.textContent = 'Voir toutes les soirées';
+        const b = document.createElement('button'); b.className = 'bouton'; b.textContent = 'Voir tous les événements';
         b.onclick = () => { etat.filtre = 'toutes'; rendreSoirees(); }; v.appendChild(b);
       }
       box.appendChild(v); return;
@@ -222,21 +228,49 @@
   document.querySelectorAll('[data-filtre]').forEach((b) => { b.onclick = () => { etat.filtre = b.dataset.filtre; if (etat.soirees) rendreSoirees(); }; });
 
   // ---- choix des fichiers (chaque choix s'ajoute)
-  function ajouter(liste, fichiers, renommer) {
+  function ajouter(liste, fichiers, renommer, categorie) {
     for (const f of fichiers) {
       if (liste.some((g) => cle(g.fichier) === cle(f))) continue;
-      liste.push({ fichier: f, nom: renommer ? renommer(f) : f.name, apercu: estImage(f) && racine.URL ? URL.createObjectURL(f) : '' });
+      liste.push({ fichier: f, nom: renommer ? renommer(f) : f.name, categorie: categorie || '', apercu: estImage(f) && racine.URL ? URL.createObjectURL(f) : '' });
     }
   }
-  const champs = { feuille: 'inFeuille', doc: 'inDoc', media: 'inMedia', mediaVisite: 'inMediaVisite' };
-  document.querySelectorAll('[data-ajout]').forEach((b) => { b.onclick = () => $(champs[b.dataset.ajout]).click(); });
-  $('inFeuille').onchange = (e) => {
-    ajouter(etat.docs, Array.from(e.target.files), (f) => 'Feuille de route - ' + (etat.docs.filter((d) => /^Feuille de route/.test(d.nom)).length + 1) + '.' + extension(f));
-    e.target.value = ''; rendreDepot();
+  // Le nom affiché ici est provisoire : le serveur donne le nom définitif (« Feuille de route - AAAA-MM-JJ - Lieu - N »)
+  // en continuant la numérotation de ce qui est déjà dans le dossier.
+  const numeroter = (titre, categorie) => (f) => titre + ' ' + (etat.docs.filter((d) => d.categorie === categorie).length + 1) + '.' + extension(f);
+  const AJOUTS = {
+    feuille: (fs) => { ajouter(etat.docs, fs, numeroter('Feuille de route', 'feuille'), 'feuille'); rendreDepot(); },
+    prepa: (fs) => { ajouter(etat.docs, fs, numeroter('Prépa-commande', 'prepa'), 'prepa'); rendreDepot(); },
+    doc: (fs) => { ajouter(etat.docs, fs, null, 'autre'); rendreDepot(); },
+    media: (fs) => { ajouter(etat.medias, fs); rendreDepot(); },
+    mediaVisite: (fs) => { ajouter(etat.visite, fs.filter((f) => estImage(f) || estVideo(f))); rendreVisite(); },
   };
-  $('inDoc').onchange = (e) => { ajouter(etat.docs, Array.from(e.target.files)); e.target.value = ''; rendreDepot(); };
-  $('inMedia').onchange = (e) => { ajouter(etat.medias, Array.from(e.target.files)); e.target.value = ''; rendreDepot(); };
-  $('inMediaVisite').onchange = (e) => { ajouter(etat.visite, Array.from(e.target.files)); e.target.value = ''; rendreVisite(); };
+  const champs = { feuille: 'inFeuille', prepa: 'inPrepa', doc: 'inDoc', media: 'inMedia', mediaVisite: 'inMediaVisite' };
+  document.querySelectorAll('[data-ajout]').forEach((b) => { b.onclick = () => $(champs[b.dataset.ajout]).click(); });
+  Object.keys(champs).forEach((k) => { $(champs[k]).onchange = (e) => { AJOUTS[k](Array.from(e.target.files)); e.target.value = ''; }; });
+
+  // Ordinateur : les boutons « Photographier » ouvrent le choix de fichiers (photo, scan ou PDF, plusieurs à la fois),
+  // les textes s'adaptent, et on peut glisser-déposer des fichiers sur chaque zone.
+  if (ordinateur) {
+    document.documentElement.classList.add('ordinateur');
+    document.querySelectorAll('[data-ordi]').forEach((el) => { el.textContent = el.dataset.ordi; });
+    ['inFeuille', 'inPrepa'].forEach((id) => { const c = $(id); c.removeAttribute('capture'); c.setAttribute('accept', 'image/*,application/pdf'); c.multiple = true; });
+    $('inDoc').removeAttribute('accept');        // factures et autres documents : tous les formats sur ordinateur
+  }
+  // Un fichier lâché à côté d'une zone ne doit jamais ouvrir le fichier à la place de l'app (ça couperait un envoi).
+  ['dragover', 'drop'].forEach((t) => window.addEventListener(t, (ev) => { if (!ev.target.closest || !ev.target.closest('[data-depot]')) ev.preventDefault(); }));
+  document.querySelectorAll('[data-depot]').forEach((z) => {
+    z.addEventListener('dragover', (ev) => {
+      if (z !== ev.target.closest('[data-depot]')) return;
+      ev.preventDefault(); z.classList.add('survol');
+    });
+    z.addEventListener('dragleave', () => z.classList.remove('survol'));
+    z.addEventListener('drop', (ev) => {
+      if (z !== ev.target.closest('[data-depot]')) return;
+      ev.preventDefault(); z.classList.remove('survol');
+      const fs = Array.from((ev.dataTransfer && ev.dataTransfer.files) || []);
+      if (fs.length) AJOUTS[z.dataset.depot](fs);
+    });
+  });
 
   function rendreGrille(id, liste, apres) {
     const g = $(id); g.innerHTML = '';
@@ -352,7 +386,7 @@
     $('msgEnvoi').hidden = true; $('piedEnvoi').hidden = true; $('lignesEnvoi').innerHTML = '';
     $('pct').textContent = '0 %'; $('barreGlobale').style.width = '0%'; $('mo').textContent = ''; $('reste').textContent = 'Préparation…';
     const r = await appeler('ouvrir', Object.assign({}, demande, {
-      fichiers: fichiers.map((f, i) => ({ i, nom: f.nom, taille: f.fichier.size, mime: f.fichier.type || '', zone: f.zone })),
+      fichiers: fichiers.map((f, i) => ({ i, nom: f.nom, taille: f.fichier.size, mime: f.fichier.type || '', zone: f.zone, categorie: f.categorie || '' })),
     }));
     if (!r.ok) {
       if (r.raison === 'code') { deconnecter(); return; }
@@ -400,7 +434,8 @@
       }
     };
     rendre();
-    await racine.Envoi.ecran.garder();
+    await racine.Envoi.ecran.garder();          // écran allumé (téléphone) ou ordinateur éveillé (Wake Lock), si le navigateur le permet
+    etat.envoiEnCours = true;
     const echecs = [];
     for (let i = 0; i < E.fichiers.length; i++) {
       if (E.faits[i]) continue;
@@ -413,6 +448,7 @@
       rendre();
     }
     racine.Envoi.ecran.lacher();
+    etat.envoiEnCours = false;
     if (echecs.length) {
       $('msgEnvoi').textContent = pluriel(echecs.length, 'fichier n\'est pas parti', 'fichiers ne sont pas partis') + '. Garde l\'app ouverte et touche « Réessayer ».';
       $('msgEnvoi').hidden = false; $('piedEnvoi').hidden = false; $('btnReessayer').onclick = () => { $('msgEnvoi').hidden = true; $('piedEnvoi').hidden = true; envoyerTout(); };
@@ -444,6 +480,9 @@
     etat.envoi = null;
     aller(E.apres.fin);
   }
+
+  // Ordinateur : prévenir avant de fermer l'onglet pendant un envoi.
+  window.addEventListener('beforeunload', (ev) => { if (etat.envoiEnCours) { ev.preventDefault(); ev.returnValue = ''; } });
 
   function deconnecter() { memoire.oublier('empreinte'); etat.prenom = ''; aller('connexion'); rendreCases(); }
 
