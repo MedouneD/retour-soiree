@@ -93,7 +93,8 @@
   const $ = (id) => document.getElementById(id);
   const ECRANS = Array.from(document.querySelectorAll('[data-ecran]'));
   const etat = { prenom: memoire.lire('prenom', ''), soirees: null, aujourdhui: isoDu(new Date()), filtre: 'miennes', soiree: null,
-    docs: [], medias: [], visite: [], salles: memoire.lire('salles', null), lieuChoisi: null, envoi: null };
+    docs: [], medias: [], visite: [], salles: memoire.lire('salles', null), lieuChoisi: null, envoi: null,
+    derniersCharges: false, finEnCours: null, demandeDerniers: 0 };
 
   function aller(nom) {
     ECRANS.forEach((e) => { e.hidden = e.dataset.ecran !== nom; });
@@ -128,9 +129,26 @@
   };
 
   // ---- accueil
+  // « Mes derniers envois » vient du serveur (action « derniers » : les 10 derniers envois de cette personne, notés
+  // par n8n). La copie gardée par le téléphone ne sert qu'à afficher quelque chose tout de suite, en attendant la
+  // réponse : une icône réinstallée ou un autre téléphone retrouvent donc la liste. Un appel à l'ouverture de l'app,
+  // un autre après chaque envoi ; pas d'appel à chaque retour sur l'accueil.
   function rendreAccueil() {
     $('bonjour').textContent = 'Bonjour ' + etat.prenom;
-    const derniers = memoire.lire('derniers', []);
+    afficherDerniers(memoire.lire('derniers', []));
+    if (!etat.derniersCharges) chargerDerniers();
+  }
+  async function chargerDerniers() {
+    const n = ++etat.demandeDerniers;
+    if (etat.finEnCours) { try { await etat.finEnCours; } catch (e) { /* l'envoi est noté ou non : on relit quand même */ } }
+    const r = await appeler('derniers');
+    if (n !== etat.demandeDerniers || !r.ok || !Array.isArray(r.derniers)) return;   // réponse dépassée ou en échec : on garde l'affichage du téléphone
+    etat.derniersCharges = true;
+    memoire.ecrire('derniers', r.derniers);
+    afficherDerniers(r.derniers);
+  }
+  function afficherDerniers(derniers) {
+    derniers = Array.isArray(derniers) ? derniers : [];
     const box = $('derniers'), liste = $('listeDerniers');
     liste.innerHTML = '';
     box.hidden = !derniers.length;
@@ -146,10 +164,11 @@
       l.append(a, b); liste.appendChild(l);
     }
   }
-  function noterEnvoi(libelle, cleSoiree) {
+  function noterEnvoi(libelle, cleSoiree) {   // affichage immédiat ; la liste du serveur la remplace dès qu'elle arrive
     const derniers = memoire.lire('derniers', []);
     derniers.unshift({ libelle, quand: new Date().toISOString() });
     memoire.ecrire('derniers', derniers.slice(0, 10));
+    etat.derniersCharges = false;
     if (cleSoiree) { const e = memoire.lire('envoyees', []); if (!e.includes(cleSoiree)) e.push(cleSoiree); memoire.ecrire('envoyees', e.slice(-60)); }
   }
 
@@ -406,7 +425,7 @@
     const E = etat.envoi;
     const nbDocs = E.fichiers.filter((f) => f.zone === 'docs').length;
     const nbMedias = E.fichiers.filter((f) => f.zone === 'medias' && !f.commentaire).length;
-    appeler('fin', Object.assign({}, E.demande, { nbDocs, nbMedias }));   // trace côté serveur ; l'écran n'attend pas
+    etat.finEnCours = appeler('fin', Object.assign({}, E.demande, { nbDocs, nbMedias }));   // trace côté serveur : l'écran n'attend pas, mais la relecture de « derniers » attend qu'elle soit notée
     noterEnvoi(E.apres.libelle, E.apres.cle);
     if (E.apres.fin === 'termine') {
       const box = $('rangement'); box.innerHTML = '';
