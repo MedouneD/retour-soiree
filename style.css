@@ -1,4 +1,4 @@
-/* Habillage de l'app « Retour de soirée ». Reprise TELLE QUELLE de maquette/maquette_source.html (validée par Médoune), puis les adaptations au téléphone en bas. Aucune logique ici. */
+/* Habillage de l'app « Retour d'événement ». Reprise TELLE QUELLE de maquette/maquette_source.html (validée par Médoune), puis les adaptations au téléphone en bas. Aucune logique ici. */
 /* Mise en page : une colonne d'app de téléphone (max 430 px), centrée ; au-dessus, un bandeau de maquette pour passer d'un écran à l'autre. */
 :root{
   --orange:#D4430F;          /* orange terracotta d'Alliance, surfaces et boutons */
@@ -186,3 +186,28 @@ html,body{overflow-x:clip}
 .app{overflow:clip}
 /* en-tête (logo + prénom) figé en haut pendant le défilement */
 .haut{position:sticky;top:0;z-index:6;background:#fff}
+
+/* Troisième bouton de documents (2026-12-03) : sur toute la largeur, en ligne */
+.deux .ajout.large{grid-column:1/-1;flex-direction:row;align-items:center;gap:12px}
+/* Glisser-déposer : la zone visée s'éclaire */
+[data-depot].survol,.ajout.survol{outline:2.5px dashed var(--orange);outline-offset:3px;background:var(--orange-pale);border-radius:14px}
+
+/* ===================================================================================================
+   Version ordinateur (2026-12-03) : page plus large, dépôt sur deux colonnes, glisser-déposer.
+   Seulement sur grand écran avec souris ; le téléphone ne change pas.
+   =================================================================================================== */
+@media (min-width:900px) and (hover:hover) and (pointer:fine){
+  .maquette{max-width:1040px;padding-inline:24px}
+  .app{min-height:calc(100vh - 24px)}
+  .ecran{padding:28px 32px 150px}
+  .pied{width:min(1040px,100%);padding-inline:32px}
+  .pied .bouton{max-width:420px;margin:0 auto}
+  [data-ecran="accueil"],[data-ecran="connexion"],[data-ecran="soirees"],[data-ecran="envoi"],[data-ecran="termine"],[data-ecran="termineVisite"]{max-width:640px;width:100%;margin:0 auto}
+  [data-ecran="depot"]:not([hidden]),[data-ecran="visite"]:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:20px 28px;align-content:start}
+  [data-ecran="depot"] > .retour,[data-ecran="depot"] > .recap,[data-ecran="depot"] > .pied,
+  [data-ecran="visite"] > .retour,[data-ecran="visite"] > div:first-of-type,[data-ecran="visite"] > .pied{grid-column:1/-1}
+  [data-ecran="visite"] > .bloc{grid-column:2;grid-row:3 / span 3}
+  [data-ecran="visite"] > .champ{grid-column:1}
+  .grille{grid-template-columns:repeat(6,1fr)}
+  .bloc[data-depot]{border:1.5px dashed transparent;border-radius:16px;padding:6px}
+}
