@@ -51,7 +51,14 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 .tuile.principale::after{content:"";position:absolute;right:-30px;top:-30px;width:150px;height:150px;border-radius:50%;border:26px solid rgba(255,255,255,.12)}
 .tuile.secondaire{background:#fff;color:var(--encre);border:1.5px solid var(--trait)}
 .tuile .fleche{font:700 15px var(--texte);margin-top:6px}
-.derniers{display:flex;flex-direction:column;gap:8px}
+html,body{touch-action:manipulation}
+.derniers{display:block}
+.derniers summary{list-style:none;display:flex;justify-content:space-between;align-items:center;cursor:pointer;background:#fff;border:1px solid var(--trait);border-radius:12px;padding:12px 14px}
+.derniers summary::-webkit-details-marker{display:none}
+.derniers .chevron{color:var(--gris);transition:transform .2s}
+.derniers[open] .chevron{transform:rotate(180deg)}
+.liste-derniers{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.ligne-envoi .quand{color:var(--gris);font-size:12.5px}
 .ligne-envoi{display:flex;justify-content:space-between;gap:10px;font-size:14px;background:#fff;border:1px solid var(--trait);border-radius:12px;padding:10px 12px}
 .ligne-envoi span:first-child{min-width:0}
 
@@ -95,7 +102,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 .grille .ph .duree{position:absolute;right:4px;bottom:4px;background:rgba(0,0,0,.6);color:#fff;font:600 10px var(--texte);padding:2px 5px;border-radius:5px}
 .grille .ph .x{position:absolute;right:3px;top:3px;width:20px;height:20px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;border:0;font-size:12px;line-height:20px;padding:0;cursor:pointer}
 .grille .plus{display:grid;place-items:center;background:#EDE6DF;color:var(--gris);font:600 13px var(--texte)}
-textarea,input[type=text],input[type=date]{width:100%;font:400 15px var(--texte);border:1.5px solid var(--trait);border-radius:12px;padding:12px;background:#fff;color:var(--encre)}
+textarea,input[type=text],input[type=date],select{width:100%;font:400 16px var(--texte);border:1.5px solid var(--trait);border-radius:12px;padding:12px;background:#fff;color:var(--encre)}
 textarea{min-height:70px;resize:vertical}
 .pied{position:absolute;left:0;right:0;bottom:0;padding:14px 18px 18px;background:linear-gradient(to top, var(--fond-app) 70%, rgba(250,247,243,0));display:flex;flex-direction:column;gap:6px}
 .pied .total{font-size:13px;color:var(--gris);text-align:center}
