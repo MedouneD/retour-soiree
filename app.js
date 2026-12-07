@@ -170,12 +170,19 @@
       l.append(a, b); liste.appendChild(l);
     }
   }
-  function noterEnvoi(libelle, cleSoiree) {   // affichage immédiat ; la liste du serveur la remplace dès qu'elle arrive
+  function noterEnvoi(libelle, cleSoiree, quoi) {   // affichage immédiat ; la liste du serveur la remplace dès qu'elle arrive
     const derniers = memoire.lire('derniers', []);
     derniers.unshift({ libelle, quand: new Date().toISOString() });
     memoire.ecrire('derniers', derniers.slice(0, 10));
     etat.derniersCharges = false;
-    if (cleSoiree) { const e = memoire.lire('envoyees', []); if (!e.includes(cleSoiree)) e.push(cleSoiree); memoire.ecrire('envoyees', e.slice(-60)); }
+    // Étiquettes gardées par le téléphone en attendant la relecture du planning (règle de Jérôme, 2026-12-03) :
+    // « Retour envoyé » seulement si une feuille de route est partie, « Médias envoyés » si une photo ou une vidéo est partie.
+    if (cleSoiree && quoi && (quoi.retour || quoi.medias)) {
+      const e = memoire.lire('etiquettes', {}), x = e[cleSoiree] || {};
+      e[cleSoiree] = { retour: !!(x.retour || quoi.retour), medias: !!(x.medias || quoi.medias) };
+      const cles = Object.keys(e); if (cles.length > 80) cles.slice(0, cles.length - 80).forEach((k) => delete e[k]);
+      memoire.ecrire('etiquettes', e);
+    }
   }
 
   // ---- soirées
@@ -196,12 +203,12 @@
   function rendreSoirees() {
     const box = $('listeSoirees'); box.innerHTML = '';
     document.querySelectorAll('[data-filtre]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.filtre === etat.filtre)));
-    const envoyees = new Set(memoire.lire('envoyees', []));
+    const locales = memoire.lire('etiquettes', {});
     const liste = etat.soirees.filter((s) => etat.filtre === 'toutes' || s.mienne);
     if (!liste.length) {
       const v = document.createElement('div'); v.className = 'vide';
       const t = document.createElement('span');
-      t.textContent = etat.filtre === 'miennes' ? 'Aucun événement à ton nom dans le planning, ni aujourd\'hui ni hier.' : 'Aucun événement dans le planning, ni aujourd\'hui ni hier.';
+      t.textContent = etat.filtre === 'miennes' ? 'Aucun événement à ton nom dans le planning ces 7 derniers jours.' : 'Aucun événement dans le planning ces 7 derniers jours.';
       v.appendChild(t);
       if (etat.filtre === 'miennes' && etat.soirees.length) {
         const b = document.createElement('button'); b.className = 'bouton'; b.textContent = 'Voir tous les événements';
@@ -218,7 +225,16 @@
         b.innerHTML = '<span class="date"><b></b><small></small></span><span style="min-width:0"><span class="lieu"></span><br><span class="client"></span></span>';
         b.querySelector('.date b').textContent = jc.j; b.querySelector('.date small').textContent = jc.m;
         b.querySelector('.lieu').textContent = s.lieu; b.querySelector('.client').textContent = s.client;
-        if (s.envoye || envoyees.has(s.cle)) { const p = document.createElement('span'); p.className = 'puce ok'; p.textContent = 'Retour envoyé'; b.appendChild(p); }
+        const loc = locales[s.cle] || {};
+        const retour = s.retourEnvoye === undefined ? false : s.retourEnvoye;   // ancienne réponse du serveur : on n'affiche rien plutôt qu'une étiquette fausse
+        const puces = [];
+        if (retour || loc.retour) puces.push(['ok', 'Retour envoyé']);
+        if (s.mediasEnvoyes || loc.medias) puces.push(['att', 'Médias envoyés']);
+        if (puces.length) {
+          const pc = document.createElement('span'); pc.className = 'puces';
+          for (const [c, t] of puces) { const p = document.createElement('span'); p.className = 'puce ' + c; p.textContent = t; pc.appendChild(p); }
+          b.appendChild(pc);
+        }
         b.onclick = () => { if (!etat.soiree || etat.soiree.cle !== s.cle) { etat.docs = []; etat.medias = []; } etat.soiree = s; aller('depot'); };
         bloc.appendChild(b);
       }
@@ -461,8 +477,9 @@
     const E = etat.envoi;
     const nbDocs = E.fichiers.filter((f) => f.zone === 'docs').length;
     const nbMedias = E.fichiers.filter((f) => f.zone === 'medias' && !f.commentaire).length;
-    etat.finEnCours = appeler('fin', Object.assign({}, E.demande, { nbDocs, nbMedias }));   // trace côté serveur : l'écran n'attend pas, mais la relecture de « derniers » attend qu'elle soit notée
-    noterEnvoi(E.apres.libelle, E.apres.cle);
+    const nbFeuilles = E.fichiers.filter((f) => f.zone === 'docs' && f.categorie === 'feuille').length;
+    etat.finEnCours = appeler('fin', Object.assign({}, E.demande, { nbDocs, nbMedias, nbFeuilles }));   // trace côté serveur : l'écran n'attend pas, mais la relecture de « derniers » attend qu'elle soit notée
+    noterEnvoi(E.apres.libelle, E.apres.cle, { retour: nbFeuilles > 0, medias: nbMedias > 0 });
     if (E.apres.fin === 'termine') {
       const box = $('rangement'); box.innerHTML = '';
       const ligne = (titre, sous) => { const d = document.createElement('div'); d.className = 'rg'; d.innerHTML = '<b></b><span></span>'; d.children[0].textContent = titre; d.children[1].textContent = sous; box.appendChild(d); };
