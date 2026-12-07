@@ -213,3 +213,11 @@ html,body{overflow-x:clip}
 }
 /* Deux étiquettes possibles sur un événement (retour de Jérôme, 2026-12-03) : vert « Retour envoyé », orange « Médias envoyés », l'une sous l'autre */
 .soiree .puces{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+/* Étiquettes des événements plus visibles, en pavé comme la date (retour de Jérôme, 2026-12-07) */
+.soiree .puce{font:700 13px/1.2 var(--texte);padding:7px 11px;border-radius:10px;border:1.5px solid currentColor}
+.soiree .puces{gap:6px}
+/* petits téléphones : les étiquettes passent sous le nom de la salle, pour ne jamais le recouvrir */
+@media (max-width:359px){
+  .soiree{grid-template-columns:52px 1fr}
+  .soiree .puces{grid-column:2;flex-direction:row;flex-wrap:wrap;align-items:flex-start}
+}
