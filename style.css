@@ -211,3 +211,5 @@ html,body{overflow-x:clip}
   .grille{grid-template-columns:repeat(6,1fr)}
   .bloc[data-depot]{border:1.5px dashed transparent;border-radius:16px;padding:6px}
 }
+/* Deux étiquettes possibles sur un événement (retour de Jérôme, 2026-12-03) : vert « Retour envoyé », orange « Médias envoyés », l'une sous l'autre */
+.soiree .puces{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
