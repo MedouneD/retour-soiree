@@ -224,3 +224,6 @@ html,body{overflow-x:clip}
 /* Bouton retour plus visible (retour de Jérôme, 2026-12-07 : on cliquait au-dessus sans le voir) : gras, encadré, grosse flèche */
 .retour{display:inline-flex;width:auto;justify-self:start;align-self:flex-start;font:700 16px var(--texte);background:#fff;border:1.5px solid var(--trait);border-radius:999px;padding:9px 16px 9px 12px;gap:8px;min-height:44px}
 .retour:hover{border-color:var(--orange)}
+/* Bouton retour : le blanc se perdait sur le fond clair (Médoune, 08/12). Même code couleur que le pavé de la date : fond orange pâle, trait et texte orange */
+.retour{background:var(--orange-pale);border-color:var(--orange);color:#B8390C}
+.retour:hover{background:#F9DFD0}
