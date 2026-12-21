@@ -16,7 +16,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icones/icone-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Work+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="style.css?v=202612080956">
+<link rel="stylesheet" href="style.css?v=202612211256">
 </head>
 <body>
 <!-- Structure reprise de maquette/maquette_source.html (validée par Médoune). La logique est dans app.js. -->
@@ -41,7 +41,7 @@
         <input id="saisieCode" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" aria-label="Code à 6 chiffres">
       </div>
       <p class="erreur" id="msgConnexion" hidden></p>
-      <div class="note">Ton code sert à savoir qui dépose. Ton prénom s'ajoute tout seul au nom des dossiers de visite.</div>
+      <div class="note">Ton code sert à savoir qui dépose.</div>
       <div class="pied"><button class="bouton" id="btnConnexion" disabled>Me connecter</button></div>
     </section>
 
@@ -55,10 +55,6 @@
         <span class="t">Retour d'événement</span>
         <span class="d">Feuille de route, prépa-commande, facture, photos et vidéos de l'événement</span>
         <span class="fleche">Choisir mon événement →</span>
-      </button>
-      <button class="tuile secondaire" data-aller="visite">
-        <span class="t">Photos de visite</span>
-        <span class="d">Une salle visitée, sans événement</span>
       </button>
       <details class="derniers" id="derniers" hidden>
         <summary><span class="etiquette">Mes derniers envois <span id="nbDerniers"></span></span><span class="chevron" aria-hidden="true">▾</span></summary>
@@ -132,52 +128,6 @@
       <div class="pied"><button class="bouton" data-aller="accueil">Revenir à l'accueil</button></div>
     </section>
 
-    <!-- 7. Photos de visite -->
-    <section class="ecran" data-ecran="visite" hidden>
-      <button class="retour" data-aller="accueil"><span aria-hidden="true" style="font-size:20px;line-height:1">←</span>Accueil</button>
-      <div style="display:flex;flex-direction:column;gap:4px">
-        <h1>Photos de visite</h1>
-        <p class="sous">Choisis la salle que tu as visitée.</p>
-      </div>
-      <div class="champ">
-        <label for="chercheLieu">Salle visitée</label>
-        <input type="text" id="chercheLieu" placeholder="Chercher une salle…" autocomplete="off">
-        <div class="lieux" id="lieux"></div>
-        <div class="champ" id="champAutre" hidden>
-          <label for="autreLieu">Nom de la salle</label>
-          <input type="text" id="autreLieu" placeholder="Ex. : Hôtel du Collectionneur" autocomplete="off">
-          <span class="aide">La salle n'est pas encore dans notre liste : écris son nom tel qu'il s'affiche sur place.</span>
-        </div>
-      </div>
-      <div class="champ">
-        <label for="dateVisite">Date de la visite</label>
-        <input type="date" id="dateVisite">
-        <span class="aide">Aujourd'hui par défaut.</span>
-      </div>
-      <div class="champ">
-        <label for="comVisite">Commentaire <span style="font-weight:400;color:var(--gris)">(facultatif)</span></label>
-        <textarea id="comVisite" placeholder="Ex. : nouvelle déco au 1er étage, terrasse en travaux"></textarea>
-      </div>
-      <div class="bloc" data-depot="mediaVisite">
-        <div class="bloc-titre"><h2>Photos et vidéos</h2><span class="compteur" id="cptVisite"></span></div>
-        <button class="ajout" data-ajout="mediaVisite"><span class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-8 8"/></svg></span><span>Ajouter des photos et vidéos<small>Pleine qualité, vidéos comprises. Tu peux en ajouter plusieurs fois.</small></span></button>
-        <div class="grille" id="grilleVisite"></div>
-      </div>
-      <div class="pied">
-        <div class="total" id="totalVisite"></div>
-        <button class="bouton" id="btnEnvoyerVisite" disabled>Envoyer</button>
-      </div>
-    </section>
-
-    <!-- 8. Visite terminée -->
-    <section class="ecran" data-ecran="termineVisite" hidden>
-      <div class="bravo">
-        <div class="rond"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div>
-        <h1>Photos envoyées, merci !</h1>
-      </div>
-      <div class="rangement" id="rangementVisite"></div>
-      <div class="pied"><button class="bouton" data-aller="accueil">Revenir à l'accueil</button></div>
-    </section>
   </div>
 </div>
 
@@ -186,10 +136,9 @@
 <input class="fichiers-caches" type="file" id="inPrepa" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
 <input class="fichiers-caches" type="file" id="inDoc" accept="image/*,application/pdf" multiple tabindex="-1" aria-hidden="true">
 <input class="fichiers-caches" type="file" id="inMedia" accept="image/*,video/*" multiple tabindex="-1" aria-hidden="true">
-<input class="fichiers-caches" type="file" id="inMediaVisite" accept="image/*,video/*" multiple tabindex="-1" aria-hidden="true">
 
-<script src="config.js?v=202612080956"></script>
-<script src="envoi.js?v=202612080956"></script>
-<script src="app.js?v=202612080956"></script>
+<script src="config.js?v=202612211256"></script>
+<script src="envoi.js?v=202612211256"></script>
+<script src="app.js?v=202612211256"></script>
 </body>
 </html>
