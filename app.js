@@ -99,7 +99,7 @@
   const ECRANS = Array.from(document.querySelectorAll('[data-ecran]'));
   const ordinateur = estOrdinateur(racine.matchMedia && racine.matchMedia.bind(racine));
   const etat = { prenom: memoire.lire('prenom', ''), soirees: null, aujourdhui: isoDu(new Date()), filtre: 'miennes', soiree: null,
-    docs: [], medias: [], visite: [], salles: memoire.lire('salles', null), lieuChoisi: null, envoi: null,
+    docs: [], medias: [], envoi: null,
     derniersCharges: false, finEnCours: null, demandeDerniers: 0 };
 
   function aller(nom) {
@@ -108,7 +108,6 @@
     if (nom === 'accueil') rendreAccueil();
     if (nom === 'soirees') chargerSoirees();
     if (nom === 'depot') rendreDepot();
-    if (nom === 'visite') ouvrirVisite();
     window.scrollTo(0, 0);
   }
   document.addEventListener('click', (ev) => { const t = ev.target.closest('[data-aller]'); if (t && !t.disabled) aller(t.dataset.aller); });
@@ -258,9 +257,8 @@
     prepa: (fs) => { ajouter(etat.docs, fs, numeroter('Prépa-commande', 'prepa'), 'prepa'); rendreDepot(); },
     doc: (fs) => { ajouter(etat.docs, fs, null, 'autre'); rendreDepot(); },
     media: (fs) => { ajouter(etat.medias, fs); rendreDepot(); },
-    mediaVisite: (fs) => { ajouter(etat.visite, fs.filter((f) => estImage(f) || estVideo(f))); rendreVisite(); },
   };
-  const champs = { feuille: 'inFeuille', prepa: 'inPrepa', doc: 'inDoc', media: 'inMedia', mediaVisite: 'inMediaVisite' };
+  const champs = { feuille: 'inFeuille', prepa: 'inPrepa', doc: 'inDoc', media: 'inMedia' };
   document.querySelectorAll('[data-ajout]').forEach((b) => { b.onclick = () => $(champs[b.dataset.ajout]).click(); });
   Object.keys(champs).forEach((k) => { $(champs[k]).onchange = (e) => { AJOUTS[k](Array.from(e.target.files)); e.target.value = ''; }; });
 
@@ -332,68 +330,6 @@
     demarrerEnvoi({ type: 'soiree', soiree: { cle: s.cle, date: s.date, lieu: s.lieu, client: s.client, idLie: s.idLie || '' } },
       etat.docs.map((d) => Object.assign({ zone: 'docs' }, d)).concat(etat.medias.map((m) => Object.assign({ zone: 'medias' }, m))),
       { cle: s.cle, libelle: s.lieu + ' · ' + s.client, fin: 'termine' });
-  };
-
-  // ---- photos de visite
-  async function ouvrirVisite() {
-    if (!$('dateVisite').value) $('dateVisite').value = isoDu(new Date());
-    const cache = etat.salles;
-    if (!cache || cache.jour !== isoDu(new Date())) {
-      $('lieux').innerHTML = '<div class="attente">Chargement des salles…</div>';
-      const r = await appeler('salles');
-      if (r.ok) { etat.salles = { jour: isoDu(new Date()), liste: r.salles }; memoire.ecrire('salles', etat.salles); }
-      else if (r.raison === 'code') { deconnecter(); return; }
-    }
-    rendreVisite();
-  }
-  function nomSalle() {
-    return etat.lieuChoisi === '__autre' ? $('autreLieu').value.trim() : (etat.lieuChoisi || '');
-  }
-  function rendreVisite() {
-    const box = $('lieux'); box.innerHTML = '';
-    const salles = (etat.salles && etat.salles.liste) || [];
-    const saisie = $('chercheLieu').value;
-    // si le champ affiche la salle déjà choisie, on montre toute la liste pour pouvoir en changer
-    const filtre = etat.lieuChoisi && etat.lieuChoisi !== '__autre' && saisie === etat.lieuChoisi ? '' : saisie;
-    for (const s of filtrerSalles(salles, filtre)) {
-      const b = document.createElement('button'); b.className = 'choix-lieu'; b.setAttribute('aria-pressed', String(s.nom === etat.lieuChoisi));
-      const t = document.createElement('span'); t.textContent = s.nom; b.appendChild(t);
-      if (s.nom === etat.lieuChoisi) { const c = document.createElement('small'); c.textContent = 'Choisie'; b.appendChild(c); }
-      b.onclick = () => { etat.lieuChoisi = s.nom; $('chercheLieu').value = s.nom; etat.listeOuverte = false; $('chercheLieu').blur(); rendreVisite(); };
-      box.appendChild(b);
-    }
-    const autre = etat.lieuChoisi === '__autre';
-    const a = document.createElement('button'); a.className = 'choix-lieu'; a.setAttribute('aria-pressed', String(autre));
-    a.innerHTML = '<span>La salle n\'est pas dans la liste</span><small></small>'; a.querySelector('small').textContent = autre ? 'Choisie' : 'L\'ajouter';
-    a.onclick = () => { etat.lieuChoisi = '__autre'; $('chercheLieu').value = ''; $('chercheLieu').placeholder = 'Autre salle (nom ci-dessous)'; etat.listeOuverte = false; rendreVisite(); $('autreLieu').focus(); };
-    box.appendChild(a);
-    box.hidden = etat.listeOuverte === false;
-    $('champAutre').hidden = !autre;
-    rendreGrille('grilleVisite', etat.visite, rendreVisite);
-    $('cptVisite').textContent = etat.visite.length ? pluriel(etat.visite.length, 'prête', 'prêtes') : '';
-    const n = etat.visite.length, poids = etat.visite.reduce((t, x) => t + x.fichier.size, 0);
-    $('totalVisite').textContent = n ? pluriel(n, 'fichier', 'fichiers') + ' · ' + taille(poids) : 'Ajoute au moins une photo';
-    const pret = n && nomSalle() && $('dateVisite').value;
-    $('btnEnvoyerVisite').disabled = !pret;
-    $('btnEnvoyerVisite').textContent = n ? (n > 1 ? 'Envoyer les ' + n + ' fichiers' : 'Envoyer le fichier') : 'Envoyer';
-  }
-  $('chercheLieu').addEventListener('input', () => {
-    // on retape : la salle choisie est oubliée et la liste se rouvre
-    if (etat.lieuChoisi && $('chercheLieu').value !== etat.lieuChoisi) etat.lieuChoisi = null;
-    $('chercheLieu').placeholder = 'Chercher une salle…';
-    etat.listeOuverte = true; rendreVisite();
-  });
-  $('chercheLieu').addEventListener('focus', () => { if (etat.listeOuverte === false) { etat.listeOuverte = true; rendreVisite(); } });
-  $('autreLieu').addEventListener('input', rendreVisite);
-  $('dateVisite').addEventListener('change', rendreVisite);
-  $('btnEnvoyerVisite').onclick = () => {
-    const lieu = nomSalle(), com = $('comVisite').value.trim();
-    const fichiers = etat.visite.map((m) => Object.assign({ zone: 'medias' }, m));
-    if (com) {   // le commentaire part comme un petit fichier texte, avec les photos
-      fichiers.push({ zone: 'medias', nom: 'Commentaire.txt', fichier: new File([com + '\n'], 'Commentaire.txt', { type: 'text/plain' }), commentaire: true });
-    }
-    demarrerEnvoi({ type: 'visite', visite: { lieu, date: $('dateVisite').value, nouvelle: etat.lieuChoisi === '__autre' } },
-      fichiers, { libelle: 'Visite · ' + lieu, fin: 'termineVisite' });
   };
 
   // ---- envoi
@@ -488,11 +424,6 @@
       if (nbMedias) ligne(phraseMedias(nbMedias), sous);
       etat.docs = []; etat.medias = [];
       if (etat.soirees) { const s = etat.soirees.find((x) => x.cle === etat.soiree.cle); if (s) s.envoye = true; }
-    } else {
-      const box = $('rangementVisite'); box.innerHTML = '<div class="rg"><b></b><span></span></div>';
-      box.querySelector('b').textContent = phraseMedias(nbMedias);
-      box.querySelector('span').textContent = E.apres.libelle;
-      etat.visite = []; $('comVisite').value = '';
     }
     etat.envoi = null;
     aller(E.apres.fin);
